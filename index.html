@@ -67,6 +67,15 @@ iframe{width:100%;height:100%;display:block;border:0;background:#0a1510;opacity:
 .chat-msg .time{color:var(--muted);font-size:10px;margin-right:6px}
 .chat-msg .text{color:#e8f5ec}
 .chat-msg.highlight{background:rgba(74,222,128,.08);border-left:3px solid var(--accent);border-radius:6px}
+.twitch-badge{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;margin-right:5px;vertical-align:-2px;border-radius:4px;font-size:9px;font-weight:900;line-height:1}
+.twitch-badge.mod{background:#00a96f;color:#fff;box-shadow:0 0 8px rgba(0,169,111,.35)}
+.twitch-badge.vip{background:linear-gradient(135deg,#9146ff,#bf94ff);color:#fff;box-shadow:0 0 8px rgba(145,70,255,.45)}
+.theme-row{display:flex;align-items:center;gap:8px;padding:8px;border:1px solid rgba(74,222,128,.2);border-radius:10px;background:rgba(0,0,0,.12)}
+.theme-row label{flex:1;letter-spacing:1px}
+.theme-row label::before{display:none}
+.theme-row input[type="color"]{width:44px;height:28px;padding:2px;border:1px solid rgba(74,222,128,.25);border-radius:6px;background:transparent;cursor:pointer}
+.theme-row input[type="color"]::-webkit-color-swatch-wrapper{padding:2px}
+.theme-row input[type="color"]::-webkit-color-swatch{border:0;border-radius:4px}
 .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);align-items:flex-start;justify-content:center;z-index:1000}
 .modal.open{display:flex}
 .tablebox{width:500px;max-width:92vw;max-height:80vh;background:var(--panel);border-radius:16px;padding:18px;box-shadow:0 14px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:12px}
@@ -263,14 +272,14 @@ iframe{width:100%;height:100%;display:block;border:0;background:#0a1510;opacity:
   </div>
 </div>
 <video id="bgvid" autoplay muted loop playsinline>
-  <source src="biba1.mp4" type="video/mp4">
+  <source src="biba4.mp4" type="video/mp4">
 </video>
 
 <div class="vid-selector">
   <div class="vid-options" id="vidOptions">
-    <button class="vid-opt active" onclick="switchVid(0)">Видео 1</button>
-    <button class="vid-opt" onclick="switchVid(1)">Видео 2</button>
-    <button class="vid-opt" onclick="switchVid(2)">Видео 3</button>
+    <button class="vid-opt active" onclick="switchVid(0)">biba4.mp4</button>
+    <button class="vid-opt" onclick="switchVid(1)">biba5.mp4</button>
+    <button class="vid-opt" onclick="switchVid(2)">biba6.mp4</button>
   </div>
   <button class="vid-toggle" id="vidToggle" onclick="toggleVidMenu()">
     <span class="icon">▲</span> Фон
@@ -281,6 +290,10 @@ iframe{width:100%;height:100%;display:block;border:0;background:#0a1510;opacity:
   <div class="side">
     <button class="pbtn" onclick="openModal()">УЧАСТНИКИ<span class="num" id="cnt">0</span></button>
     <button class="reset" onclick="resetParts()">Сброс участников</button>
+    <div class="theme-row">
+      <label>Цвет дизайна</label>
+      <input type="color" id="themeColor" value="#4ade80" onchange="setThemeColor(this.value)" title="Изменить цвет бота">
+    </div>
     <button class="winner-btn" onclick="toggleWinnerMenu()">ВЫБРАТЬ ПОБЕДИТЕЛЯ</button>
     <div class="winner-options" id="winnerOptions">
       <button class="winner-opt" onclick="openWheel()">🎡 СТАНДАРТНАЯ</button>
@@ -504,9 +517,31 @@ var parts=new Set(JSON.parse(localStorage.getItem('bib4ek_parts')||'[]'));
 var participantMode=localStorage.getItem('bib4ek_participant_mode')||'any';
 var participantCode=localStorage.getItem('bib4ek_code')||'+';
 var sock=null;
-var vids=['biba1.mp4','biba2.mp4','biba3.mp4'];
+var vids=['biba4.mp4','biba5.mp4','biba6.mp4'];
 var vidx=0;
 var vidMenuOpen=false;
+
+function hexToRgb(hex){
+  var value=hex.replace('#','');
+  return{
+    r:parseInt(value.substring(0,2),16),
+    g:parseInt(value.substring(2,4),16),
+    b:parseInt(value.substring(4,6),16)
+  };
+}
+function setThemeColor(color,save){
+  var root=document.documentElement;
+  var rgb=hexToRgb(color);
+  root.style.setProperty('--accent',color);
+  root.style.setProperty('--accent-soft','rgba('+rgb.r+','+rgb.g+','+rgb.b+',.06)');
+  var input=document.getElementById('themeColor');
+  if(input)input.value=color;
+  if(save!==false){
+    try{localStorage.setItem('bib4ek_theme_accent',color);}catch(e){}
+  }
+}
+var savedTheme=localStorage.getItem('bib4ek_theme_accent');
+if(savedTheme&&/^#[0-9a-f]{6}$/i.test(savedTheme))setThemeColor(savedTheme,false);
 var timerSeconds=0,timerInterval=null,timerRunning=false;
 var MAX_DASH=2*Math.PI*56;
 var passwordModal=document.getElementById('passwordModal');
@@ -630,8 +665,12 @@ function renderChatOverlay(){
     var isParticipant=parts.has(m.user);
     var isWinner=currentWinner&&m.user.toLowerCase()===currentWinner.toLowerCase();
     var cls='chat-msg'+(isParticipant?' participant':'')+(isWinner?' highlight':'');
+    var badges='';
+    if(m.isMod)badges+='<span class="twitch-badge mod" title="Модератор">⚔</span>';
+    if(m.isVip)badges+='<span class="twitch-badge vip" title="VIP">◆</span>';
     return'<div class="'+cls+'">'+
       '<span class="time">'+m.time+'</span>'+
+      badges+
       '<span class="nick">'+esc(m.user)+':</span> '+
       '<span class="text">'+esc(m.msg)+'</span>'+
       '</div>';
@@ -641,13 +680,25 @@ function renderChatOverlay(){
   });
 }
 
-function renderChatMessage(user,msg,time,id){
-  chatMessages.push({user:user,msg:msg,time:time,id:id||null});
+function renderChatMessage(user,msg,time,id,isMod,isVip){
+  chatMessages.push({user:user,msg:msg,time:time,id:id||null,isMod:!!isMod,isVip:!!isVip});
   if(chatMessages.length>MAX_CHAT_MSGS)chatMessages.shift();
   renderChatOverlay();
 }
 function toggleVidMenu(){vidMenuOpen=!vidMenuOpen;document.getElementById('vidOptions').classList.toggle('show',vidMenuOpen);document.getElementById('vidToggle').classList.toggle('open',vidMenuOpen);}
-function switchVid(idx){vidx=idx;var v=document.getElementById('bgvid');v.src=vids[vidx];v.load();v.play().catch(function(){});var opts=document.querySelectorAll('.vid-opt');opts.forEach(function(b,i){b.classList.toggle('active',i===vidx);});vidMenuOpen=false;document.getElementById('vidOptions').classList.remove('show');document.getElementById('vidToggle').classList.remove('open');}
+function switchVid(idx){
+  vidx=idx;
+  var v=document.getElementById('bgvid');
+  v.src=vids[vidx];
+  v.load();
+  v.play().catch(function(){});
+  var opts=document.querySelectorAll('.vid-opt');
+  opts.forEach(function(b,i){b.classList.toggle('active',i===vidx);});
+  try{localStorage.setItem('bib4ek_theme_video',String(vidx));}catch(e){}
+  vidMenuOpen=false;
+  document.getElementById('vidOptions').classList.remove('show');
+  document.getElementById('vidToggle').classList.remove('open');
+}
 function displayTimer(){var m=Math.floor(timerSeconds/60);var s=timerSeconds%60;document.getElementById('timeDisplay').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');var origTotal=window._origTotal||60;var elapsed=origTotal-timerSeconds;var progress=origTotal>0?elapsed/origTotal:0;document.getElementById('circleProgress').style.strokeDashoffset=MAX_DASH*(1-progress);}
 function adjustTime(sec){timerSeconds=Math.max(0,timerSeconds+sec);window._origTotal=timerSeconds>0?timerSeconds:60;displayTimer();}
 function startTimer(){if(timerRunning)return;timerRunning=true;document.getElementById('btnStart').classList.add('active');document.getElementById('btnPause').classList.remove('active');window._origTotal=timerSeconds>0?timerSeconds:60;timerInterval=setInterval(function(){if(timerSeconds>0){timerSeconds--;displayTimer();}else{pauseTimer();document.getElementById('timeLabel').textContent='Финиш';document.getElementById('timeLabel').classList.add('finish');}},1000);}
@@ -1349,6 +1400,9 @@ function connect(){
     try{localStorage.setItem('bib4ek_participant_logins',JSON.stringify(participantLoginByName));}catch(e){}
 
     var chatText=msg.trim();
+    var badgeList=(tags.badges||'').toLowerCase();
+    var isMod=tags.mod==='1'||badgeList.indexOf('moderator/')>=0;
+    var isVip=badgeList.indexOf('vip/')>=0;
     var isParticipantMessage=chatText.length>0&&(
       participantMode==='any'||
       (participantMode==='code'&&participantCode.length>0&&chatText.toLowerCase()===participantCode.toLowerCase())
@@ -1357,7 +1411,7 @@ function connect(){
 
     var time=new Date().toLocaleTimeString();
     var msgId=tags['id']||null;
-    renderChatMessage(user,msg,time,msgId);
+    renderChatMessage(user,msg,time,msgId,isMod,isVip);
 
     if(!userMessages[user])userMessages[user]=[];
     userMessages[user].push({time:time,text:msg,id:msgId});
@@ -1396,6 +1450,8 @@ var f=document.getElementById('twitch-chat-frame');
 f.src='https://www.twitch.tv/embed/'+CH+'/chat?parent='+encodeURIComponent(location.hostname||'localhost')+'&darkpopout&darkmode';
 
 displayTimer();
+var savedVid=parseInt(localStorage.getItem('bib4ek_theme_video')||'0',10);
+if(savedVid>=0&&savedVid<vids.length&&savedVid!==0)switchVid(savedVid);
 connect();
 render();
 renderLeaderboard();
