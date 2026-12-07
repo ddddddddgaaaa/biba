@@ -730,30 +730,9 @@ var chatOverlay=document.getElementById('chatOverlay');
 var chatMessages=[];
 var MAX_CHAT_MSGS=200;
 var twitchBadgeUrls={
-  mod:'moderator.webm',
-  vip:'vip.webm'
+  mod:'moderator.webp',
+  vip:'VIP.webp'
 };
-
-function loadTwitchBadges(){
-  fetch('https://badges.twitch.tv/v1/badges/global/display?language=ru',{
-    headers:{Accept:'application/json'}
-  }).then(function(response){
-    if(!response.ok)throw new Error('Twitch badge API');
-    return response.json();
-  }).then(function(data){
-    var sets=data&&data.badge_sets;
-    if(!sets)return;
-    if(sets.moderator&&sets.moderator.versions){
-      var moderator=sets.moderator.versions['1'];
-      if(moderator&&moderator.image_url_1x)twitchBadgeUrls.mod=moderator.image_url_1x;
-    }
-    if(sets.vip&&sets.vip.versions){
-      var vip=sets.vip.versions['1'];
-      if(vip&&vip.image_url_1x)twitchBadgeUrls.vip=vip.image_url_1x;
-    }
-    renderChatOverlay();
-  }).catch(function(){});
-}
 
 function renderChatOverlay(){
   chatOverlay.innerHTML=chatMessages.map(function(m){
@@ -1545,7 +1524,6 @@ var f=document.getElementById('twitch-chat-frame');
 f.src='https://www.twitch.tv/embed/'+CH+'/chat?parent='+encodeURIComponent(location.hostname||'localhost')+'&darkpopout&darkmode';
 
 displayTimer();
-loadTwitchBadges();
 var savedVid=parseInt(localStorage.getItem('bib4ek_theme_video')||'0',10);
 if(savedVid>=0&&savedVid<vids.length&&savedVid!==0)switchVid(savedVid);
 connect();
